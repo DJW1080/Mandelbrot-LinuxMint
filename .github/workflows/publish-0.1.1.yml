@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/publish-0.1.1.yml
+      - docs/RELEASE-0.1.1.md
       - releases/v0.1.1/**
   workflow_dispatch:
 
@@ -25,7 +26,7 @@ jobs:
     env:
       RELEASE_TAG: v0.1.1
       RELEASE_VERSION: 0.1.1
-      PACKAGE_NAME: mandelbot_0.1.1_amd64.deb
+      PACKAGE_NAME: mandelbrot_0.1.1_amd64.deb
       PACKAGE_SHA256: 9ef8cea66676e3f6a0623eb02be9dff0142e460d3ad0dc2000b991db357ad376
       GH_REPO: ${{ github.repository }}
     steps:
@@ -64,18 +65,36 @@ jobs:
             fi
             gh release upload "$RELEASE_TAG" "$PACKAGE_NAME" SHA256SUMS --clobber
             gh release edit "$RELEASE_TAG" --draft=false --latest
+          else
+            release_json="$(gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG")"
+            if ! jq -e --arg name "$PACKAGE_NAME" '.assets[] | select(.name == $name)' \
+                <<< "$release_json" >/dev/null; then
+              gh release upload "$RELEASE_TAG" "$PACKAGE_NAME"
+            fi
+
+            mkdir -p installer-check
+            gh release download "$RELEASE_TAG" --dir installer-check --pattern "$PACKAGE_NAME"
+            cmp "$PACKAGE_NAME" "installer-check/$PACKAGE_NAME"
+
+            checksum_digest="sha256:$(sha256sum SHA256SUMS | cut -d ' ' -f 1)"
+            if ! jq -e --arg digest "$checksum_digest" \
+                '.assets[] | select(.name == "SHA256SUMS" and .digest == $digest)' \
+                <<< "$release_json" >/dev/null; then
+              gh release upload "$RELEASE_TAG" SHA256SUMS --clobber
+            fi
           fi
 
-          # Verify both public downloads before removing the superseded release.
+          # Verify both public downloads before removing the old installer asset.
           gh release download "$RELEASE_TAG" --dir published-assets \
             --pattern "$PACKAGE_NAME" --pattern SHA256SUMS
           cmp "$PACKAGE_NAME" "published-assets/$PACKAGE_NAME"
           cmp SHA256SUMS published-assets/SHA256SUMS
           test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$RELEASE_TAG"
 
-          old_release="$(gh api "repos/$GH_REPO/releases?per_page=100" \
-            --jq '.[] | select(.tag_name == "v0.1.0") | .tag_name')"
-          if [ "$old_release" = v0.1.0 ]; then
-            gh release delete v0.1.0 --yes
+          gh release edit "$RELEASE_TAG" --notes-file release-notes.md
+          old_asset_id="$(gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG" \
+            --jq '.assets[] | select(.name == "mandelbot_0.1.1_amd64.deb") | .id')"
+          if [ -n "$old_asset_id" ]; then
+            gh api --method DELETE "repos/$GH_REPO/releases/assets/$old_asset_id"
           fi
           gh release view "$RELEASE_TAG" --json url --jq .url

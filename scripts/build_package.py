@@ -23,7 +23,7 @@ def main():
     architecture = subprocess.check_output(['dpkg', '--print-architecture'], text=True).strip()
     output = ROOT / 'dist'
     output.mkdir(exist_ok=True)
-    package = output / f'mandelbot_{__version__}_{architecture}.deb'
+    package = output / f'{APP_NAME.lower()}_{__version__}_{architecture}.deb'
     with tempfile.TemporaryDirectory(prefix='mandelbot-package-') as folder:
         stage = Path(folder)
         library = stage / 'usr/lib/mandelbot'

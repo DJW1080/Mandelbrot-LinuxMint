@@ -6,12 +6,12 @@ titles and version output. Existing preferences, login startup settings and the
 
 ### Install or upgrade
 
-Download `mandelbot_0.1.1_amd64.deb` and `SHA256SUMS` into the same directory.
+Download `mandelbrot_0.1.1_amd64.deb` and `SHA256SUMS` into the same directory.
 If Mandelbot is already installed and running, stop it with `mandelbot --quit`.
 
 ```sh
 sha256sum --check SHA256SUMS
-sudo apt install ./mandelbot_0.1.1_amd64.deb
+sudo apt install ./mandelbrot_0.1.1_amd64.deb
 ```
 
 Open **Mandelbrot** from the application menu. This release is for Linux Mint

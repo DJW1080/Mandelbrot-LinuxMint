@@ -6,12 +6,12 @@ an original icon. No Windows code or assets are included in the application.
 
 ## Install
 
-Download `mandelbot_0.1.1_amd64.deb` from the
+Download `mandelbrot_0.1.1_amd64.deb` from the
 [v0.1.1 release](https://github.com/DJW1080/Mandelbrot-LinuxMint/releases/tag/v0.1.1).
 Open it with Mint's package installer, or run this from your download folder:
 
 ```sh
-sudo apt install ./mandelbot_0.1.1_amd64.deb
+sudo apt install ./mandelbrot_0.1.1_amd64.deb
 ```
 
 Then open **Mandelbrot** from the application menu. Installation adds the launcher
@@ -112,7 +112,7 @@ python3 scripts/verify_gpu.py
 python3 scripts/smoke_gui.py
 dbus-run-session --config-file scripts/private-bus.conf -- python3 scripts/smoke_private_bus.py
 make package
-python3 scripts/verify_package.py dist/mandelbot_0.1.1_amd64.deb --gui
+python3 scripts/verify_package.py dist/mandelbrot_0.1.1_amd64.deb --gui
 ```
 
 The GUI check opens windows briefly, uses a temporary settings directory, and
