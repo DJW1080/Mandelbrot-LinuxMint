@@ -10,7 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mandelbot import __version__
+from mandelbot import APP_NAME, __version__
 
 
 def copy(source, destination, mode=0o644):
@@ -43,7 +43,7 @@ def main():
         installed_kib = sum(path.stat().st_size for path in stage.rglob('*') if path.is_file()) // 1024 + 1
         (control / 'control').write_text(
             f'Package: mandelbot\nVersion: {__version__}\nSection: graphics\nPriority: optional\n'
-            f'Architecture: {architecture}\nMaintainer: Mandelbot Project <maintainer@localhost>\n'
+            f'Architecture: {architecture}\nMaintainer: {APP_NAME} Project <maintainer@localhost>\n'
             f'Installed-Size: {installed_kib}\n'
             'Depends: python3 (>= 3.10), python3-gi, python3-cairo, python3-gi-cairo, '
             'gir1.2-gtk-3.0, libgl1, libx11-6, libxss1, libc6 (>= 2.35), cinnamon-screensaver\n'

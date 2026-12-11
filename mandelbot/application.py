@@ -8,6 +8,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk
 
+from . import APP_NAME
 from .config import load_settings, save_settings
 from .desktop import DesktopState
 from .fullscreen import FullscreenSession
@@ -46,6 +47,7 @@ class MandelbotApplication(Gtk.Application):
         self.exit_status = 0
 
     def do_startup(self):
+        GLib.set_application_name(APP_NAME)
         Gtk.Application.do_startup(self)
         provider = Gtk.CssProvider()
         provider.load_from_data(STYLE)
@@ -191,7 +193,7 @@ class MandelbotApplication(Gtk.Application):
         logging.error("%s", error, exc_info=(type(error), error, error.__traceback__))
         dialog = Gtk.MessageDialog(transient_for=self.window, modal=True,
             message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.CLOSE,
-            text="Mandelbot could not complete this action")
+            text=f"{APP_NAME} could not complete this action")
         dialog.format_secondary_text(str(error))
         dialog.set_application(self)
         dialog.connect("response", lambda widget, response: widget.destroy())

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Mandelbot
+Name=Mandelbrot
 Comment=Explore the Mandelbrot set with a native Linux screensaver
 Exec=mandelbot --settings
 Icon=mandelbot
@@ -16,5 +16,5 @@ Name=Start fullscreen
 Exec=mandelbot --fullscreen
 
 [Desktop Action Quit]
-Name=Stop Mandelbot
+Name=Stop Mandelbrot
 Exec=mandelbot --quit

@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import tempfile
 
+from . import APP_NAME
+
 
 def launcher_path():
     root = Path(__file__).resolve().parent.parent
@@ -34,8 +36,8 @@ def write_autostart(enabled, executable=None, path=None):
         path.unlink(missing_ok=True)
         return
     command = desktop_command(executable or launcher_path())
-    content = ("[Desktop Entry]\nType=Application\nName=Mandelbot\n"
-               "Comment=Start the Mandelbot idle watcher\n"
+    content = (f"[Desktop Entry]\nType=Application\nName={APP_NAME}\n"
+               f"Comment=Start the {APP_NAME} idle watcher\n"
                f"Exec={command}\nIcon=mandelbot\nTerminal=false\n"
                "OnlyShowIn=X-Cinnamon;\nX-GNOME-Autostart-enabled=true\n")
     path.parent.mkdir(parents=True, exist_ok=True)

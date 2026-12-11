@@ -70,11 +70,13 @@ def main():
         launcher = stage / 'usr/bin/mandelbot'
         assert os.access(launcher, os.X_OK)
         results['extracted_launcher'] = run([str(launcher), '--version'])
-        assert results['extracted_launcher'] == f'Mandelbot {__version__}'
+        assert results['extracted_launcher'] == f'Mandelbrot {__version__}'
         menu_code = ('import sys;from gi.repository import Gio;'
                      'entry=Gio.DesktopAppInfo.new_from_filename(sys.argv[1]);'
                      'assert entry is not None;'
+                     'assert entry.get_name()=="Mandelbrot";'
                      'assert set(entry.list_actions())=={"Fullscreen","Quit"};'
+                     'assert entry.get_action_name("Quit")=="Stop Mandelbrot";'
                      'print("desktop menu entry and actions passed")')
         environment = dict(os.environ, PATH=str(stage / 'usr/bin') + os.pathsep + os.environ['PATH'])
         results['desktop_menu_entry'] = run(['/usr/bin/python3', '-c', menu_code,

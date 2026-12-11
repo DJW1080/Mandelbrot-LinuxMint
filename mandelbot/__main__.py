@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sys
 
-from . import __version__
+from . import APP_NAME, __version__
 
 LOG_MAX_BYTES = 1_000_000
 
@@ -15,12 +15,12 @@ LOG_MAX_BYTES = 1_000_000
 def main(arguments=None):
     arguments = list(sys.argv[1:] if arguments is None else arguments)
     parser = argparse.ArgumentParser(description="Native Mandelbrot journeys for Linux Mint.")
-    parser.add_argument("--version", action="version", version=f"Mandelbot {__version__}")
+    parser.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--settings", action="store_true", help="open the settings window (default)")
     modes.add_argument("--fullscreen", action="store_true", help="show the fullscreen fractal")
     modes.add_argument("--watch", action="store_true", help="run idle mode if enabled in saved preferences")
-    modes.add_argument("--quit", action="store_true", help="stop this user's running Mandelbot instance")
+    modes.add_argument("--quit", action="store_true", help=f"stop this user's running {APP_NAME} instance")
     parser.parse_args(arguments)
     root = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "mandelbot"
     root.mkdir(parents=True, exist_ok=True)

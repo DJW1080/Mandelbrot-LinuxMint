@@ -1,4 +1,4 @@
-# GPU rendering decisions — Mandelbot
+# GPU rendering decisions — Mandelbrot
 
 Research checked on 2026-10-21. All code and palettes are original Linux project
 material; the Windows reference implementation was not used.
@@ -7,7 +7,7 @@ material; the Windows reference implementation was not used.
 
 - [GTK 3 GLArea](https://docs.gtk.org/gtk3/class.GLArea.html): GTK manages the
   context and destination framebuffer. Resources are created with a current
-  context and released before unrealization.
+  context and released before unrealisation.
 - [Khronos ARB_gpu_shader_fp64](https://registry.khronos.org/OpenGL/extensions/ARB/ARB_gpu_shader_fp64.txt):
   shaders support double-precision arithmetic and uniforms. Exponential and
   logarithmic colour calculations use float after the precision-sensitive orbit.
@@ -25,7 +25,7 @@ from its GL context, not inferred from hardware inventory.
 Native physical pixels eliminate the old small-image enlargement. Ultra uses a
 rotated four-sample pattern. Increasing the iteration limit with zoom avoids
 prematurely marking fine exterior detail as interior. A larger bailout radius
-stabilizes continuous escape colouring. Cyclic cubic palette interpolation,
+stabilises continuous escape colouring. Cyclic cubic palette interpolation,
 linear-light sample averaging, and stationary dithering improve gradients.
 
 The first direct FP64 Ultra benchmark at 3840×2160 took approximately 136 ms

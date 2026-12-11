@@ -1,12 +1,13 @@
-# Mandelbot for Linux Mint
+# Mandelbrot for Linux Mint
 
-Mandelbot is an independently written native Mandelbrot screensaver for Linux
-Mint Cinnamon on X11. This document is the project's single source of truth.
+Mandelbrot is an independently written native screensaver for Linux Mint
+Cinnamon on X11 that renders the Mandelbrot set. This document is the project's
+single source of truth.
 
 ## Public release
 
 Version **0.1.0** is the first public release, prepared for
-`DJW1080/Mandelbot-LinuxMint`. It includes the completed GPU renderer and twelve
+`DJW1080/Mandelbrot-LinuxMint`. It includes the completed GPU renderer and twelve
 colour themes. Earlier local development versions used 0.2.x labels; public
 version numbering begins at 0.1.0 by the project owner's instruction.
 

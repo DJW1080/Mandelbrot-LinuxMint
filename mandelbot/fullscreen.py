@@ -7,6 +7,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 
+from . import APP_NAME
 from .canvas import FractalCanvas
 from .presentation import motion_dismisses, MOTION_GRACE_SECONDS
 
@@ -32,7 +33,7 @@ class FullscreenSession:
         self.hint_timer = GLib.timeout_add_seconds(HINT_SECONDS, self._hide_hints)
 
     def _add_window(self, application, settings, index, on_error):
-        window = Gtk.ApplicationWindow(application=application, title="Mandelbot fullscreen")
+        window = Gtk.ApplicationWindow(application=application, title=f"{APP_NAME} fullscreen")
         window.set_decorated(False)
         window.set_skip_taskbar_hint(True)
         window.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK

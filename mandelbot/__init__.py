@@ -1,3 +1,4 @@
-"""Mandelbot: an independent native Linux Mandelbrot screensaver."""
+"""Mandelbrot, an independent native Linux screensaver."""
 
-__version__ = "0.1.0"
+APP_NAME = "Mandelbrot"
+__version__ = "0.1.1"

@@ -31,6 +31,7 @@ class SupportTests(unittest.TestCase):
             module.write_autostart(True, executable, path)
             entry = Gio.DesktopAppInfo.new_from_filename(str(path))
             self.assertIsNotNone(entry)
+            self.assertEqual(entry.get_name(), "Mandelbrot")
             self.assertIn("--watch", entry.get_commandline())
             self.assertIn('100%%', path.read_text())
             entry.launch([], None)

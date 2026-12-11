@@ -1,32 +1,32 @@
-name: Publish Mandelbot 0.1.0
+name: Publish Mandelbrot 0.1.1
 
 on:
   push:
     branches: [main]
     paths:
-      - .github/workflows/publish-0.1.0.yml
-      - releases/v0.1.0/**
+      - .github/workflows/publish-0.1.1.yml
+      - releases/v0.1.1/**
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: publish-mandelbot-0.1.0
+  group: publish-mandelbot-0.1.1
   cancel-in-progress: false
 
 jobs:
   publish:
-    if: github.repository == 'DJW1080/Mandelbot-LinuxMint' && github.ref == 'refs/heads/main'
+    if: github.repository == 'DJW1080/Mandelbrot-LinuxMint' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
     env:
-      RELEASE_TAG: v0.1.0
-      RELEASE_VERSION: 0.1.0
-      PACKAGE_NAME: mandelbot_0.1.0_amd64.deb
-      PACKAGE_SHA256: 0081f114eecac4bf51a045323bfc9658212446023dcff74e0a268a88afffd65c
+      RELEASE_TAG: v0.1.1
+      RELEASE_VERSION: 0.1.1
+      PACKAGE_NAME: mandelbot_0.1.1_amd64.deb
+      PACKAGE_SHA256: 9ef8cea66676e3f6a0623eb02be9dff0142e460d3ad0dc2000b991db357ad376
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Download and verify the tested installer
@@ -55,23 +55,27 @@ jobs:
           set -euo pipefail
           cd release-assets
           release_state="$(gh api "repos/$GH_REPO/releases?per_page=100" \
-            --jq '.[] | select(.tag_name == "v0.1.0") | if .draft then "draft" else "published" end')"
+            --jq '.[] | select(.tag_name == "v0.1.1") | if .draft then "draft" else "published" end')"
 
-          # A rerun verifies an existing public release without replacing it.
-          if [ "$release_state" = published ]; then
-            gh release download "$RELEASE_TAG" --dir published-assets \
-              --pattern "$PACKAGE_NAME" --pattern SHA256SUMS
-            cmp "$PACKAGE_NAME" "published-assets/$PACKAGE_NAME"
-            cmp SHA256SUMS published-assets/SHA256SUMS
-            gh release view "$RELEASE_TAG" --json url --jq .url
-            exit 0
+          if [ "$release_state" != published ]; then
+            if [ -z "$release_state" ]; then
+              gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --draft \
+                --title "Mandelbrot $RELEASE_VERSION" --notes-file release-notes.md
+            fi
+            gh release upload "$RELEASE_TAG" "$PACKAGE_NAME" SHA256SUMS --clobber
+            gh release edit "$RELEASE_TAG" --draft=false --latest
           fi
 
-          if [ -z "$release_state" ]; then
-            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --draft \
-              --title "Mandelbot $RELEASE_VERSION" --notes-file release-notes.md
+          # Verify both public downloads before removing the superseded release.
+          gh release download "$RELEASE_TAG" --dir published-assets \
+            --pattern "$PACKAGE_NAME" --pattern SHA256SUMS
+          cmp "$PACKAGE_NAME" "published-assets/$PACKAGE_NAME"
+          cmp SHA256SUMS published-assets/SHA256SUMS
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$RELEASE_TAG"
+
+          old_release="$(gh api "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == "v0.1.0") | .tag_name')"
+          if [ "$old_release" = v0.1.0 ]; then
+            gh release delete v0.1.0 --yes
           fi
-          # Only the draft may be resumed; published assets are never overwritten.
-          gh release upload "$RELEASE_TAG" "$PACKAGE_NAME" SHA256SUMS --clobber
-          gh release edit "$RELEASE_TAG" --draft=false --latest
           gh release view "$RELEASE_TAG" --json url --jq .url

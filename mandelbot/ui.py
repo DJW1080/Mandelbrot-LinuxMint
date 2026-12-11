@@ -4,6 +4,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
+from . import APP_NAME
 from .canvas import FractalCanvas
 from .config import Settings, PALETTES, QUALITY, MAX_IDLE_MINUTES
 from .quality import speed_to_position, position_to_speed
@@ -22,12 +23,12 @@ def label(text, style=None):
 
 class SettingsWindow(Gtk.ApplicationWindow):
     def __init__(self, application, settings):
-        super().__init__(application=application, title="Mandelbot")
+        super().__init__(application=application, title=APP_NAME)
         self.app = application
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.get_style_context().add_class("mandelbot")
-        header = Gtk.HeaderBar(title="Mandelbot", subtitle="Mandelbrot journeys for Linux Mint")
+        header = Gtk.HeaderBar(title=APP_NAME, subtitle="Fractal journeys for Linux Mint")
         header.set_show_close_button(True)
         self.set_titlebar(header)
         start = Gtk.Button(label="Start fullscreen")
@@ -83,7 +84,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.autostart = Gtk.CheckButton(label="Start automatically when I sign in")
         self.autostart.set_active(settings.autostart)
         controls.pack_start(self.autostart, False, False, 0)
-        note = label("Cinnamon keeps control of screen locking.\nMandelbot yields when its screensaver starts.", "dim-label")
+        note = label(f"Cinnamon keeps control of screen locking.\n{APP_NAME} yields when its screensaver starts.", "dim-label")
         note.set_line_wrap(True)
         note.set_max_width_chars(34)
         controls.pack_start(note, False, False, 0)

@@ -1,4 +1,4 @@
-# Mandelbot
+# Mandelbrot
 
 A new native Mandelbrot screensaver for **Linux Mint Cinnamon on X11**.
 Written independently in Python/GTK, GLSL and C, with original colour palettes and
@@ -6,20 +6,20 @@ an original icon. No Windows code or assets are included in the application.
 
 ## Install
 
-Download `mandelbot_0.1.0_amd64.deb` from the
-[v0.1.0 release](https://github.com/DJW1080/Mandelbot-LinuxMint/releases/tag/v0.1.0).
+Download `mandelbot_0.1.1_amd64.deb` from the
+[v0.1.1 release](https://github.com/DJW1080/Mandelbrot-LinuxMint/releases/tag/v0.1.1).
 Open it with Mint's package installer, or run this from your download folder:
 
 ```sh
-sudo apt install ./mandelbot_0.1.0_amd64.deb
+sudo apt install ./mandelbot_0.1.1_amd64.deb
 ```
 
-Then open **Mandelbot** from the application menu. Installation adds the launcher
+Then open **Mandelbrot** from the application menu. Installation adds the launcher
 and application files; it does not change desktop locking, enable automatic
 mode, or enable login startup.
 
 Before upgrading an existing installation, run `mandelbot --quit` to stop both
-its window and background watcher. Install the update, then reopen Mandelbot.
+its window and background watcher. Install the update, then reopen Mandelbrot.
 This ensures the running renderer and its shader files come from the same version.
 
 The release includes `SHA256SUMS`. From the download folder, verify the installer
@@ -48,12 +48,12 @@ with `sha256sum --check SHA256SUMS`.
 - **Start automatically when I sign in** is a separate opt-in setting. Saving
   creates a per-user login entry. Closing the window while automatic mode is off
   ends the application.
-- Use the application-menu **Stop Mandelbot** action or `mandelbot --quit` to
+- Use the application-menu **Stop Mandelbrot** action or `mandelbot --quit` to
   stop both the window and background watcher for the current session.
 
-Mandelbot displays visuals before Cinnamon's own screensaver takes over. It
+Mandelbrot displays visuals before Cinnamon's own screensaver takes over. It
 does **not** replace the password lock screen or render behind its password
-prompt. For a visible idle period, choose a Mandelbot delay shorter than the
+prompt. For a visible idle period, choose a Mandelbrot delay shorter than the
 desktop's own blanking/locking delay. The app never changes those settings or
 inhibits desktop locking/suspend. Existing session idle inhibitors, such as those
 used by presentations, suppress automatic display. Unknown desktop state also
@@ -62,7 +62,7 @@ stops the visual. Automatic activation requires an X11 Cinnamon session.
 ## Graphics and image quality
 
 An accelerated **OpenGL 4.0 or newer** graphics driver is required. The settings
-window identifies the actual renderer. Software rasterizers produce a clear
+window identifies the actual renderer. Software rasterisers produce a clear
 error instead of silently rendering on the CPU. No CUDA or ROCm installation
 is needed. The included C renderer is retained as a mathematical test reference;
 it does not render the application's preview or fullscreen image.
@@ -112,7 +112,7 @@ python3 scripts/verify_gpu.py
 python3 scripts/smoke_gui.py
 dbus-run-session --config-file scripts/private-bus.conf -- python3 scripts/smoke_private_bus.py
 make package
-python3 scripts/verify_package.py dist/mandelbot_0.1.0_amd64.deb --gui
+python3 scripts/verify_package.py dist/mandelbot_0.1.1_amd64.deb --gui
 ```
 
 The GUI check opens windows briefly, uses a temporary settings directory, and
@@ -133,8 +133,8 @@ it. The package contains only allowlisted new application files. See
 - Rotating log: `~/.local/state/mandelbot/application.log`
 
 The corresponding XDG directory overrides are respected. Invalid settings are
-reported and preserved. To reset preferences, first stop Mandelbot and move the
-settings file aside. To remove it, disable login startup and save, quit Mandelbot,
+reported and preserved. To reset preferences, first stop Mandelbrot and move the
+settings file aside. To remove it, disable login startup and save, quit Mandelbrot,
 then run `sudo apt remove mandelbot`. Personal settings are retained by apt.
 
 `PROJECT-VISION.md` is the project's source of truth. Development work and errors

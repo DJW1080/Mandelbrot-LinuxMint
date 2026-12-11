@@ -20,7 +20,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-This licence applies only to the newly written Mandelbot Linux application,
+This licence applies only to the newly written Mandelbrot Linux application,
 tests, scripts, documentation and original icon. It does not apply to the
 Windows MSI, Windows distribution ZIP, or original License.rtf kept as
 reference material in the source folder. Those files are excluded from the

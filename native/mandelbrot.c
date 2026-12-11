@@ -1,4 +1,4 @@
-/* Original Mandelbot renderer: z[n+1] = z[n]^2 + c, z[0] = 0.
+/* Original Mandelbrot renderer: z[n+1] = z[n]^2 + c, z[0] = 0.
  * The caller owns the pixel buffer; no global mutable state is used. */
 #include <math.h>
 #include <stddef.h>
