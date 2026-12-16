@@ -60,26 +60,58 @@ class IdleClock:
 
 
 class DesktopState:
-    def __init__(self, on_active):
-        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    def __init__(self, on_active, bus):
+        self.bus = bus
+        self.cancellable = Gio.Cancellable()
+        self.lock_revision = 0
+
+        def active_changed(connection, sender, path, interface, signal, parameters):
+            self.lock_revision += 1
+            on_active(parameters.unpack()[0])
+
         self.subscription = self.bus.signal_subscribe(LOCK_SERVICE, LOCK_SERVICE,
             "ActiveChanged", LOCK_PATH, None, Gio.DBusSignalFlags.NONE,
-            lambda connection, sender, path, interface, signal, parameters:
-                on_active(parameters.unpack()[0]))
+            active_changed)
 
-    def _call(self, service, path, method, parameters=None):
-        return self.bus.call_sync(service, path, service, method, parameters, None,
-            Gio.DBusCallFlags.NONE, DBUS_TIMEOUT_MS, None).unpack()[0]
+    def _call(self, service, path, method, parameters, reply):
+        def finished(connection, result):
+            try:
+                value, = connection.call_finish(result).unpack()
+            except GLib.Error as error:
+                reply(None, error)
+            else:
+                reply(value, None)
 
-    def active(self):
+        self.bus.call(service, path, service, method, parameters, GLib.VariantType.new("(b)"),
+                      Gio.DBusCallFlags.NONE, DBUS_TIMEOUT_MS, self.cancellable, finished)
+
+    def active(self, reply):
         # D-Bus may start Cinnamon's existing service; this never requests a lock.
-        return bool(self._call(LOCK_SERVICE, LOCK_PATH, "GetActive"))
+        revision = self.lock_revision
 
-    def inhibited(self):
-        return bool(self._call(SESSION_SERVICE, SESSION_PATH, "IsInhibited",
-                              GLib.Variant("(u)", (IDLE_INHIBITOR_FLAG,))))
+        def checked(active, error):
+            reply(active if revision == self.lock_revision else True, error)
+
+        self._call(LOCK_SERVICE, LOCK_PATH, "GetActive", None, checked)
+
+    def inhibited(self, reply):
+        self._call(SESSION_SERVICE, SESSION_PATH, "IsInhibited",
+                   GLib.Variant("(u)", (IDLE_INHIBITOR_FLAG,)), reply)
+
+    def blocked(self, reply):
+        revision = self.lock_revision
+
+        def lock_checked(active, error):
+            if error is not None:
+                reply(None, error)
+            else:
+                self.inhibited(lambda inhibited, failure:
+                               reply(active or inhibited or revision != self.lock_revision, failure))
+
+        self.active(lock_checked)
 
     def close(self):
+        self.cancellable.cancel()
         if self.subscription:
             self.bus.signal_unsubscribe(self.subscription)
             self.subscription = None

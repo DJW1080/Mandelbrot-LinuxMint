@@ -28,12 +28,17 @@ class FullscreenSession:
         self.monitor_handler = self.display.connect("monitor-removed", lambda *args: self.close())
         self.hints = []
         self.hint_timer = None
-        for index in range(self.display.get_n_monitors()):
-            self._add_window(application, settings, index, on_error)
+        try:
+            for index in range(self.display.get_n_monitors()):
+                self._add_window(application, settings, index, on_error)
+        except Exception:
+            self.close()
+            raise
         self.hint_timer = GLib.timeout_add_seconds(HINT_SECONDS, self._hide_hints)
 
     def _add_window(self, application, settings, index, on_error):
         window = Gtk.ApplicationWindow(application=application, title=f"{APP_NAME} fullscreen")
+        self.windows.append(window)
         window.set_decorated(False)
         window.set_skip_taskbar_hint(True)
         window.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK
@@ -55,7 +60,6 @@ class FullscreenSession:
         hint.get_style_context().add_class("mandelbot-hint")
         overlay.add_overlay(hint)
         window.add(overlay)
-        self.windows.append(window)
         self.canvases.append(canvas)
         self.hints.append(hint)
         window.fullscreen_on_monitor(Gdk.Screen.get_default(), index)

@@ -160,8 +160,19 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def _save(self, button):
         try:
             settings = self.read_settings()
-            self.app.save_preferences(settings)
-            text = "Saved. Automatic mode is running." if settings.automatic else "Preferences saved. Automatic mode is off."
-            self.status.set_text(text)
         except Exception as error:
             self.app.report_error(error)
+            return
+        button.set_sensitive(False)
+
+        def complete(error):
+            if self.app.window is not self:
+                return
+            button.set_sensitive(True)
+            if error is not None:
+                self.app.report_error(error)
+                return
+            text = "Saved. Automatic mode is running." if settings.automatic else "Preferences saved. Automatic mode is off."
+            self.status.set_text(text)
+
+        self.app.save_preferences(settings, complete)

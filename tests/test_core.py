@@ -74,6 +74,7 @@ class FractalTests(ApplicationTest):
         self.assertEqual(renderer.escape(3, 0, 200), 1)
         self.assertEqual(renderer.escape(2, 0, 200), 2)
         self.assertLess(renderer.escape(0, 2, 200), 200)
+        self.assertEqual(renderer.escape(0, 1e160, 200), 1)
 
     def test_complex_conjugates_have_equal_escape_counts(self):
         renderer = self.module("renderer").Renderer()

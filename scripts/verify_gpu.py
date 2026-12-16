@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser()
 parser.add_argument('--application-root', type=Path, default=ROOT)
 parser.add_argument('--output', type=Path, default=ROOT / 'build/evidence/gpu')
+parser.add_argument('--full-frame-benchmark', action='store_true',
+                    help='also stress the GPU with unscissored Ultra 4K draws')
 options = parser.parse_args()
 sys.path.insert(0, str(options.application_root))
 
@@ -36,6 +38,7 @@ CHECK_WIDTH, CHECK_HEIGHT = 65, 49
 CHECK_ITERATIONS = 4096
 BENCHMARK_WIDTH, BENCHMARK_HEIGHT = 3840, 2160
 BENCHMARK_REPEATS = 3
+REFERENCE_STRIP_PIXELS = 65_000
 PALETTE_WIDTH, PALETTE_HEIGHT = 480, 300
 
 
@@ -161,13 +164,28 @@ def palette_checks(gpu):
     return records
 
 
+def draw_reference_in_strips(gpu, view, settings):
+    """Render an independent 4K reference with a bounded draw per strip."""
+    width, height = BENCHMARK_WIDTH, BENCHMARK_HEIGHT
+    strip_height = max(1, REFERENCE_STRIP_PIXELS // width)
+    gl = gpu.gl
+    gl.glEnable(api.GL_SCISSOR_TEST)
+    try:
+        for row in range(0, height, strip_height):
+            gl.glScissor(0, row, width, min(strip_height, height - row))
+            gpu.draw(width, height, view, settings, 0)
+            gl.glFinish()
+    finally:
+        gl.glDisable(api.GL_SCISSOR_TEST)
+
+
 def progressive_checks(gpu):
     view = View('Seahorse valley', REGIONS[0].real, REGIONS[0].imaginary, 0.00002, 1)
     progressive = ProgressiveRenderer()
     timings = []
     try:
         with render_target(gpu.gl, BENCHMARK_WIDTH, BENCHMARK_HEIGHT):
-            gpu.draw(BENCHMARK_WIDTH, BENCHMARK_HEIGHT, view, Settings(), 0)
+            draw_reference_in_strips(gpu, view, Settings())
             expected = gpu.read_pixels(BENCHMARK_WIDTH, BENCHMARK_HEIGHT)
             for _ in range(256):
                 start = time.perf_counter()
@@ -211,9 +229,10 @@ def main():
             results.update(renderer=gpu.name, opengl=gpu.version)
             results['mathematical_checks'] = mathematical_checks(gpu)
             results['colour_themes'] = palette_checks(gpu)
-            results['native_4k_benchmark'] = benchmark(gpu)
             results['progressive_4k'] = progressive_checks(gpu)
             assert all(not record['mismatches'] for record in results['mathematical_checks']), 'GPU escape counts differ from the CPU reference'
+            if options.full_frame_benchmark:
+                results['native_4k_benchmark'] = benchmark(gpu)
             results['status'] = 'passed'
         except Exception:
             results['status'] = 'failed'

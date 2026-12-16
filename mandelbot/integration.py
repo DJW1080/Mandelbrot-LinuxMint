@@ -1,5 +1,6 @@
 """User-owned login integration; never changes Cinnamon lock or power settings."""
 
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import tempfile
@@ -16,6 +17,30 @@ def launcher_path():
 def autostart_path():
     root = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
     return root / "autostart/mandelbot.desktop"
+
+
+@contextmanager
+def update_autostart(enabled):
+    """Restore the original login entry if the settings write fails."""
+    path = autostart_path()
+    if not enabled and not os.path.lexists(path):
+        yield
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".mandelbot-", dir=path.parent) as folder:
+        backup = Path(folder) / path.name
+        had_entry = os.path.lexists(path)
+        if had_entry:
+            os.link(path, backup, follow_symlinks=False)
+        write_autostart(enabled, path=path)
+        try:
+            yield
+        except Exception:
+            if had_entry:
+                backup.replace(path)
+            else:
+                path.unlink(missing_ok=True)
+            raise
 
 
 def desktop_command(executable):

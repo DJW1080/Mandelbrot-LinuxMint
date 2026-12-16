@@ -1,0 +1,97 @@
+name: Publish Mandelbrot 0.1.2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-0.1.2.yml
+      - docs/RELEASE-0.1.2.md
+      - releases/v0.1.2/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-mandelbrot-0.1.2
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'DJW1080/Mandelbrot-LinuxMint' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: v0.1.2
+      RELEASE_VERSION: 0.1.2
+      PACKAGE_NAME: mandelbrot_0.1.2_amd64.deb
+      PACKAGE_SHA256: d4eae32a02df2fb1be64fa4cdc74f8a3a8355b47134e977f4972584217e6449c
+      PREVIOUS_RELEASE_TAG: v0.1.1
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download and verify the tested installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}"
+          mkdir release-assets
+          cd release-assets
+          for asset_name in "$PACKAGE_NAME" SHA256SUMS; do
+            curl --fail --silent --show-error --location --retry 3 \
+              "$source_url/releases/$RELEASE_TAG/$asset_name" --output "$asset_name"
+          done
+          printf '%s  %s\n' "$PACKAGE_SHA256" "$PACKAGE_NAME" | sha256sum --check --strict
+          sha256sum --check --strict SHA256SUMS
+          test "$(dpkg-deb --field "$PACKAGE_NAME" Version)" = "$RELEASE_VERSION"
+          test "$(dpkg-deb --field "$PACKAGE_NAME" Architecture)" = amd64
+          curl --fail --silent --show-error --location --retry 3 \
+            "$source_url/docs/RELEASE-$RELEASE_VERSION.md" --output release-notes.md
+
+      - name: Publish the release and verified assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          release_state="$(gh release list --limit 100 --json tagName,isDraft | \
+            jq -r --arg tag "$RELEASE_TAG" '.[] | select(.tagName == $tag) | if .isDraft then "draft" else "published" end')"
+
+          if [ "$release_state" != published ]; then
+            if [ -z "$release_state" ]; then
+              gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --draft \
+                --title "Mandelbrot $RELEASE_VERSION" --notes-file release-notes.md
+            fi
+            gh release upload "$RELEASE_TAG" "$PACKAGE_NAME" SHA256SUMS --clobber
+            gh release edit "$RELEASE_TAG" --draft=false --latest
+          fi
+
+      - name: Verify the public installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir public-assets
+          download_url="https://github.com/$GH_REPO/releases/download/$RELEASE_TAG"
+          for asset in "$PACKAGE_NAME" SHA256SUMS; do
+            curl --fail --silent --show-error --location --retry 4 --retry-all-errors \
+              "$download_url/$asset" --output "public-assets/$asset"
+            cmp "release-assets/$asset" "public-assets/$asset"
+          done
+          cd public-assets
+          sha256sum --check --strict SHA256SUMS
+
+      - name: Remove the superseded release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$RELEASE_TAG"
+          old_release="$(gh release list --limit 100 --json tagName | \
+            jq -r --arg tag "$PREVIOUS_RELEASE_TAG" '.[] | select(.tagName == $tag) | .tagName')"
+          if [ "$old_release" = "$PREVIOUS_RELEASE_TAG" ]; then
+            gh release delete "$PREVIOUS_RELEASE_TAG" --yes
+          fi
+          gh release view "$RELEASE_TAG" --json url --jq .url

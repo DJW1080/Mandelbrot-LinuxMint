@@ -70,6 +70,15 @@ def main():
         app.desktop.bus.call_sync(LOCK_SERVICE, LOCK_PATH, LOCK_SERVICE, 'SetActive',
             GLib.Variant('(b)', (active,)), None, Gio.DBusCallFlags.NONE, 5000, None)
 
+    def read_desktop(check):
+        response = []
+        check(lambda value, error: response.append((value, error)))
+        yield lambda: bool(response)
+        value, error = response[0]
+        if error is not None:
+            raise error
+        return value
+
     def steps():
         nonlocal screensaver_activated
         yield lambda: app.window is not None and app.window.canvas.frame_count > 0
@@ -153,6 +162,7 @@ def main():
         window.automatic.set_active(True)
         window.autostart.set_active(True)
         window.save_button.clicked()
+        yield lambda: window.save_button.get_sensitive()
         assert app.watcher is not None and load_settings().autostart
         assert Gio.DesktopAppInfo.new_from_filename(str(autostart_path())) is not None
         window.automatic.set_active(False)
@@ -169,9 +179,10 @@ def main():
 
         automatic = replace(window.read_settings(), automatic=True)
         app.start_watcher(automatic)
+        yield lambda: app.watcher is not None
         results['real_x11_idle_seconds'] = app.watcher.clock.seconds()
-        results['cinnamon_active_before'] = app.desktop.active()
-        results['session_idle_inhibited'] = app.desktop.inhibited()
+        results['cinnamon_active_before'] = yield from read_desktop(app.desktop.active)
+        results['session_idle_inhibited'] = yield from read_desktop(app.desktop.inhibited)
         if results['session_idle_inhibited']:
             results['real_idle_activation'] = 'skipped: a desktop inhibitor is active'
         else:
@@ -182,12 +193,13 @@ def main():
             if not before['lock-enabled'] and not results['cinnamon_active_before']:
                 screensaver_activated = True
                 set_screensaver(True)
-                yield lambda: app.session is None and app.desktop.active()
+                yield lambda: app.session is None
+                assert (yield from read_desktop(app.desktop.active))
                 results['live_cinnamon_handoff_without_password_lock'] = True
                 app.stop_watcher()
                 set_screensaver(False)
                 screensaver_activated = False
-                yield lambda: not app.desktop.active()
+                assert not (yield from read_desktop(app.desktop.active))
             else:
                 results['live_cinnamon_handoff_without_password_lock'] = 'skipped: password locking is enabled or desktop was active'
         app.stop_fullscreen()
@@ -213,8 +225,7 @@ def main():
                 if time.monotonic() >= deadline:
                     canvas = app.window.canvas if app.window else None
                     state = {'wait_line': waiting.__code__.co_firstlineno,
-                             'session_open': app.session is not None,
-                             'desktop_active': app.desktop.active() if app.desktop else None}
+                             'session_open': app.session is not None}
                     if canvas and canvas.renderer:
                         state.update(frame_count=canvas.frame_count, size=canvas.frame_size,
                                      paused=canvas.paused, mapped=canvas.get_mapped(),

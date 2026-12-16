@@ -39,6 +39,7 @@ static int iterate(double real, double imaginary, int limit, double *magnitude) 
 int mb_escape(double real, double imaginary, int limit) {
     if (!isfinite(real) || !isfinite(imaginary) || limit < 1 || limit > MAX_ITERATIONS)
         return -1;
+    if (fabs(real) > 2.0 || fabs(imaginary) > 2.0) return 1;
     if (known_interior(real, imaginary)) return limit;
     double magnitude;
     return iterate(real, imaginary, limit, &magnitude);

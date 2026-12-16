@@ -12,7 +12,7 @@ from . import APP_NAME
 from .config import load_settings, save_settings
 from .desktop import DesktopState
 from .fullscreen import FullscreenSession
-from .integration import write_autostart
+from .integration import update_autostart
 from .ui import SettingsWindow
 from .watcher import IdleWatcher
 
@@ -41,6 +41,9 @@ class MandelbotApplication(Gtk.Application):
         self.watcher = None
         self.desktop = None
         self.guard_timer = None
+        self.guard_pending = False
+        self.fullscreen_request = None
+        self.watcher_request = None
         self.settings = None
         self.restore_settings_window = False
         self.shutting_down = False
@@ -62,70 +65,118 @@ class MandelbotApplication(Gtk.Application):
 
     def do_activate(self):
         try:
-            if self.window is None:
+            opening = self.window is None
+            if opening:
                 self.settings = load_settings()
                 self.window = SettingsWindow(self, self.settings)
                 self.window.connect("destroy", self._window_closed)
-                if self.settings.automatic and self.watcher is None:
-                    self.start_watcher(self.settings)
             self.stop_fullscreen()
             self.window.show_all()
             self.window.present()
+            if opening and self.settings.automatic and self.watcher is None and self.watcher_request is None:
+                self.start_watcher(self.settings)
         except Exception as error:
             self.report_error(error)
 
     def do_command_line(self, command_line):
         arguments = command_line.get_arguments()[1:]
+        pending_command = command_line
+
+        def complete(error):
+            nonlocal pending_command
+            invocation, pending_command = pending_command, None
+            if error is not None:
+                invocation.printerr_literal(f"{APP_NAME}: {error}\n")
+                invocation.set_exit_status(1)
+                if not invocation.get_is_remote():
+                    self.exit_status = 1
+            if hasattr(invocation, 'done'):
+                invocation.done()
+
         try:
             if "--quit" in arguments:
                 self.quit()
             elif "--watch" in arguments:
                 settings = load_settings()
                 if settings.automatic:
-                    self.start_watcher(settings)
+                    self.start_watcher(settings, complete)
             elif "--fullscreen" in arguments:
-                self.show_fullscreen(load_settings())
+                self.show_fullscreen(load_settings(), complete)
             else:
                 self.activate()
         except Exception as error:
-            command_line.set_exit_status(1)
-            self.report_error(error)
+            complete(error)
             return 1
-        return 0
+        return command_line.get_exit_status()
 
     def _window_closed(self, window):
         self.window = None
 
     def _ensure_desktop(self):
         if self.desktop is None:
-            self.desktop = DesktopState(self._desktop_changed)
+            bus = self.get_dbus_connection()
+            if bus is None:
+                raise RuntimeError("Cannot connect to the desktop session bus.")
+            self.desktop = DesktopState(self._desktop_changed, bus)
         return self.desktop
 
-    def save_preferences(self, settings):
-        # Validate desktop access before persisting a request for automatic mode.
-        if settings.automatic:
-            desktop = self._ensure_desktop()
-            desktop.active()
-            desktop.inhibited()
-        save_settings(settings)
-        write_autostart(settings.autostart)
-        self.settings = settings
-        if settings.automatic:
-            self.start_watcher(settings)
-        else:
-            self.stop_watcher()
+    def save_preferences(self, settings, complete):
+        self._configure_watcher(settings, persist=True, complete=complete)
 
-    def start_watcher(self, settings):
-        desktop = self._ensure_desktop()
-        desktop.active()
-        desktop.inhibited()
-        # Construct the replacement before stopping a working watcher.
-        replacement = IdleWatcher(settings, desktop,
-            lambda: self.show_fullscreen(settings), self.stop_fullscreen, self._watcher_error)
-        self.stop_watcher()
-        self.watcher = replacement
-        self.settings = settings
+    def start_watcher(self, settings, complete=None):
+        self._configure_watcher(settings, persist=False, complete=complete or self._report_operation)
+
+    def _configure_watcher(self, settings, *, persist, complete):
+        request = object()
+        self.watcher_request = request
+
+        def apply(error):
+            if self.watcher_request is not request or self.shutting_down:
+                complete(RuntimeError("The automatic-mode request was cancelled."))
+                return
+            self.watcher_request = None
+            replacement = None
+            try:
+                if error is not None:
+                    raise error
+                if settings.automatic:
+                    replacement = IdleWatcher(settings, self.desktop,
+                        lambda: self.show_fullscreen(settings, watcher=replacement),
+                        self.stop_fullscreen, self._watcher_error)
+                if persist:
+                    with update_autostart(settings.autostart):
+                        save_settings(settings)
+            except Exception as failure:
+                if replacement is not None:
+                    replacement.close()
+                complete(failure)
+                return
+            self.stop_watcher()
+            self.watcher = replacement
+            self.settings = settings
+            if replacement is not None:
+                self.hold()
+            complete(None)
+
+        if not settings.automatic:
+            apply(None)
+            return
+
+        def checked(blocked, error):
+            try:
+                apply(error)
+            finally:
+                self.release()
+
         self.hold()
+        try:
+            self._ensure_desktop().blocked(checked)
+        except Exception as error:
+            checked(None, error)
+
+    def _report_operation(self, error):
+        if error is not None and not self.shutting_down:
+            self.report_error(error)
 
     def stop_watcher(self):
         if self.watcher is not None:
@@ -133,26 +184,65 @@ class MandelbotApplication(Gtk.Application):
             self.watcher = None
             self.release()
 
-    def show_fullscreen(self, settings):
+    def show_fullscreen(self, settings, complete=None, *, watcher=None):
         if self.session is not None:
+            if complete is not None:
+                complete(None)
             return
+        if self.fullscreen_request is not None:
+            if complete is not None:
+                complete(RuntimeError("Fullscreen is already starting."))
+            return
+        request = object()
+        self.fullscreen_request = request
+
+        def checked(active, error):
+            cancelled = self.fullscreen_request is not request or self.shutting_down
+            cancelled = cancelled or (watcher is not None and watcher is not self.watcher)
+            if self.fullscreen_request is request:
+                self.fullscreen_request = None
+            try:
+                if cancelled:
+                    if complete is not None:
+                        complete(RuntimeError("The fullscreen request was cancelled."))
+                    return
+                if error is not None:
+                    raise error
+                if active is not False:
+                    if watcher is not None:
+                        watcher.dismiss()
+                    if complete is not None:
+                        complete(RuntimeError("Fullscreen is unavailable while Cinnamon's screensaver is active."))
+                    return
+                self.restore_settings_window = self.window is not None and self.window.get_visible()
+                self.session = FullscreenSession(self, settings, self._fullscreen_closed, self._fullscreen_error)
+                if self.restore_settings_window:
+                    self.window.hide()
+                self.guard_timer = GLib.timeout_add_seconds(GUARD_SECONDS, self._guard)
+            except Exception as failure:
+                self.stop_fullscreen()
+                self.restore_settings_window = False
+                (complete or self._report_operation)(failure)
+            else:
+                if complete is not None:
+                    complete(None)
+            finally:
+                self.release()
+
+        self.hold()
         try:
-            if self._ensure_desktop().active():
-                return
-            self.restore_settings_window = self.window is not None and self.window.get_visible()
-            self.session = FullscreenSession(self, settings, self._fullscreen_closed, self._fullscreen_error)
-            if self.restore_settings_window:
-                self.window.hide()
-            self.guard_timer = GLib.timeout_add_seconds(GUARD_SECONDS, self._guard)
+            self._ensure_desktop().active(checked)
         except Exception as error:
-            self._fullscreen_error(error)
+            checked(None, error)
 
     def stop_fullscreen(self):
+        self.fullscreen_request = None
         if self.session is not None:
             self.session.close()
 
     def _fullscreen_closed(self):
         self.session = None
+        self.guard_pending = False
         if self.guard_timer:
             GLib.source_remove(self.guard_timer)
             self.guard_timer = None
@@ -169,15 +259,21 @@ class MandelbotApplication(Gtk.Application):
                 self.watcher.dismiss()
 
     def _guard(self):
-        try:
-            if self.desktop.active():
-                self.guard_timer = None
+        if self.guard_pending:
+            return GLib.SOURCE_CONTINUE
+        session = self.session
+        self.guard_pending = True
+
+        def checked(active, error):
+            if self.session is not session:
+                return
+            self.guard_pending = False
+            if error is not None:
+                self._fullscreen_error(error)
+            elif active is not False:
                 self.stop_fullscreen()
-                return GLib.SOURCE_REMOVE
-        except Exception as error:
-            self.guard_timer = None
-            self._fullscreen_error(error)
-            return GLib.SOURCE_REMOVE
+
+        self.desktop.active(checked)
         return GLib.SOURCE_CONTINUE
 
     def _fullscreen_error(self, error):

@@ -6,12 +6,13 @@ an original icon. No Windows code or assets are included in the application.
 
 ## Install
 
-Download `mandelbrot_0.1.1_amd64.deb` from the
-[v0.1.1 release](https://github.com/DJW1080/Mandelbrot-LinuxMint/releases/tag/v0.1.1).
-Open it with Mint's package installer, or run this from your download folder:
+Download the amd64 `.deb` from
+[GitHub Releases](https://github.com/DJW1080/Mandelbrot-LinuxMint/releases).
+Open it with Mint's package installer, or pass the downloaded filename to `apt`
+from your download folder. For example, to install 0.1.2:
 
 ```sh
-sudo apt install ./mandelbrot_0.1.1_amd64.deb
+sudo apt install ./mandelbrot_0.1.2_amd64.deb
 ```
 
 Then open **Mandelbrot** from the application menu. Installation adds the launcher
@@ -112,8 +113,12 @@ python3 scripts/verify_gpu.py
 python3 scripts/smoke_gui.py
 dbus-run-session --config-file scripts/private-bus.conf -- python3 scripts/smoke_private_bus.py
 make package
-python3 scripts/verify_package.py dist/mandelbrot_0.1.1_amd64.deb --gui
+python3 scripts/verify_package.py dist/mandelbrot_0.1.2_amd64.deb --gui
 ```
+
+The GPU check uses strips to render its 4K reference. Pass `--full-frame-benchmark`
+to `scripts/verify_gpu.py` to also run the unscissored Ultra 4K stress test. That
+stress test can reset the graphics context on some drivers.
 
 The GUI check opens windows briefly, uses a temporary settings directory, and
 checks a shortened idle interval. If password locking is already disabled, it
