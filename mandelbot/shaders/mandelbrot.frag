@@ -10,6 +10,11 @@ uniform vec3 uPaletteStops[PALETTE_STOP_COUNT];
 uniform float uPhase;
 uniform float uOpacity;
 uniform int uDiagnostic;
+uniform int uCobalt;
+uniform int uStart;
+uniform dvec2 uFixed;
+uniform dvec2 uLinear;
+uniform dvec2 uQuadratic;
 out vec4 fragmentColour;
 
 const double ESCAPE_RADIUS_SQUARED = 65536.0LF;
@@ -29,19 +34,40 @@ bool knownInterior(dvec2 c) {
     return cardioid || bulb;
 }
 
+dvec2 product(dvec2 a, dvec2 b) {
+    return dvec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
 // The diagnostic uses the same orbit arithmetic with the classical escape radius.
-vec2 orbit(dvec2 c) {
-    if (knownInterior(c)) return vec2(float(uIterations), 0.0);
+vec2 orbit(dvec2 pixel) {
+    precise dvec2 displacement = pixel * uPixelSpan;
+    precise dvec2 c = uCentre + displacement;
     precise dvec2 z = dvec2(0.0LF);
     double magnitudeSquared = 0.0LF;
     double escapeSquared = uDiagnostic == 1 ? CLASSIC_ESCAPE_SQUARED : ESCAPE_RADIUS_SQUARED;
-    int iteration = 0;
-    for (; iteration < uIterations; ++iteration) {
-        z = dvec2(z.x * z.x - z.y * z.y, 2.0LF * z.x * z.y) + c;
-        magnitudeSquared = dot(z, z);
-        if (magnitudeSquared > escapeSquared) {
-            ++iteration;
-            break;
+    int iteration = uStart;
+    if (iteration > 0) {
+        // Keep displacements separate while adding them to the centre would round them away.
+        dvec2 u = pixel / double(uResolution.x);
+        precise dvec2 delta = product(u, uLinear + product(u, uQuadratic));
+        for (; iteration < uIterations; ++iteration) {
+            delta = product(delta, 2.0LF * uFixed + delta) + displacement;
+            z = uFixed + delta;
+            magnitudeSquared = dot(z, z);
+            if (magnitudeSquared > escapeSquared) {
+                ++iteration;
+                break;
+            }
+        }
+    } else {
+        if (knownInterior(c)) return vec2(float(uIterations), 0.0);
+        for (; iteration < uIterations; ++iteration) {
+            z = dvec2(z.x * z.x - z.y * z.y, 2.0LF * z.x * z.y) + c;
+            magnitudeSquared = dot(z, z);
+            if (magnitudeSquared > escapeSquared) {
+                ++iteration;
+                break;
+            }
         }
     }
     if (iteration >= uIterations) return vec2(float(uIterations), 0.0);
@@ -54,7 +80,8 @@ vec3 paletteStop(int index) {
 }
 
 vec3 palette(float smoothIteration) {
-    float position = fract(smoothIteration * COLOUR_CYCLES_PER_ITERATION + uPhase) * float(PALETTE_STOP_COUNT);
+    float rate = uCobalt != 0 ? 1.0 / 41.2 : COLOUR_CYCLES_PER_ITERATION;
+    float position = fract(smoothIteration * rate + uPhase) * float(PALETTE_STOP_COUNT);
     int index = int(floor(position));
     float t = fract(position);
     vec3 before = paletteStop(index - 1);
@@ -78,10 +105,7 @@ vec3 toSRGB(vec3 colour) {
 }
 
 dvec2 coordinate(vec2 offset) {
-    dvec2 pixel = dvec2(gl_FragCoord.xy + offset) - dvec2(uResolution) * 0.5LF;
-    // Share the CPU's correctly rounded pixel spacing and prevent FMA contraction.
-    precise dvec2 point = uCentre + pixel * uPixelSpan;
-    return point;
+    return dvec2(gl_FragCoord.xy + offset) - dvec2(uResolution) * 0.5LF;
 }
 
 void main() {

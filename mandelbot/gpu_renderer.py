@@ -4,8 +4,9 @@ import ctypes as ct
 from pathlib import Path
 
 from . import gl_api as api
-from .palettes import PALETTES, PALETTE_STOP_COUNT, palette_channels
+from .palettes import DEFAULT_PALETTE, PALETTES, PALETTE_STOP_COUNT, palette_channels
 from .quality import QUALITY, iteration_limit
+from .tour import reference_orbit
 
 SHADER_DIRECTORY = Path(__file__).resolve().parent / "shaders"
 SOFTWARE_RENDERERS = ("llvmpipe", "softpipe", "software rasterizer", "swrast")
@@ -37,7 +38,8 @@ class GpuRenderer:
                 self.gl.glDeleteShader(shader)
         self.gl.glGenVertexArrays(1, ct.byref(self.vertex_array))
         names = ["uCentre", "uPixelSpan", "uResolution", "uIterations", "uSamples",
-                 "uPaletteStops[0]", "uPhase", "uOpacity", "uDiagnostic"]
+                 "uPaletteStops[0]", "uPhase", "uOpacity", "uDiagnostic", "uCobalt",
+                 "uStart", "uFixed", "uLinear", "uQuadratic"]
         self.uniforms = {name: self.gl.glGetUniformLocation(self.program, name.encode()) for name in names}
         self.gl.check()
 
@@ -58,6 +60,15 @@ class GpuRenderer:
         gl.glUniform1f(uniforms["uPhase"], phase % 1.0)
         gl.glUniform1f(uniforms["uOpacity"], view.opacity)
         gl.glUniform1i(uniforms["uDiagnostic"], int(diagnostic))
+        gl.glUniform1i(uniforms["uCobalt"], int(settings.palette == DEFAULT_PALETTE))
+        if view.landing:
+            reference = reference_orbit(view.real, view.imaginary, view.span, view.landing)
+            gl.glUniform1i(uniforms["uStart"], reference.step)
+            for name, value in (("uFixed", reference.fixed), ("uLinear", reference.linear),
+                                ("uQuadratic", reference.quadratic)):
+                gl.glUniform2d(uniforms[name], value.real, value.imag)
+        else:
+            gl.glUniform1i(uniforms["uStart"], 0)
         gl.glDrawArrays(api.GL_TRIANGLES, 0, 3)
 
     def read_pixels(self, width, height):

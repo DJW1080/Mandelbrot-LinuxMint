@@ -1,19 +1,19 @@
-name: Publish Mandelbrot 0.1.2
+name: Publish Mandelbrot 0.2.0
 
 on:
   push:
     branches: [main]
     paths:
-      - .github/workflows/publish-0.1.2.yml
-      - docs/RELEASE-0.1.2.md
-      - releases/v0.1.2/**
+      - .github/workflows/publish-0.2.0.yml
+      - docs/RELEASE-0.2.0.md
+      - releases/v0.2.0/**
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: publish-mandelbrot-0.1.2
+  group: publish-mandelbrot-0.2.0
   cancel-in-progress: false
 
 jobs:
@@ -24,11 +24,11 @@ jobs:
     permissions:
       contents: write
     env:
-      RELEASE_TAG: v0.1.2
-      RELEASE_VERSION: 0.1.2
-      PACKAGE_NAME: mandelbrot_0.1.2_amd64.deb
-      PACKAGE_SHA256: d4eae32a02df2fb1be64fa4cdc74f8a3a8355b47134e977f4972584217e6449c
-      PREVIOUS_RELEASE_TAG: v0.1.1
+      RELEASE_TAG: v0.2.0
+      RELEASE_VERSION: 0.2.0
+      PACKAGE_NAME: mandelbrot_0.2.0_amd64.deb
+      PACKAGE_SHA256: 35d28c4fb2388cdfa7e49e3982fac2ba6a86d436eef570dad2c072a1f775e26a
+      PREVIOUS_RELEASE_TAG: v0.1.2
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Download and verify the tested installer

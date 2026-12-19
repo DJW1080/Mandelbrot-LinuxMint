@@ -4,6 +4,8 @@
 import argparse
 from contextlib import contextmanager
 import ctypes as ct
+from dataclasses import replace
+from decimal import Decimal, localcontext
 import hashlib
 import json
 from pathlib import Path
@@ -32,7 +34,7 @@ from mandelbot.palettes import PALETTES
 from mandelbot.gpu_renderer import GpuRenderer
 from mandelbot.progressive import ProgressiveRenderer
 from mandelbot.renderer import Renderer
-from mandelbot.tour import REGIONS, View
+from mandelbot.tour import REGIONS, View, sample
 
 CHECK_WIDTH, CHECK_HEIGHT = 65, 49
 CHECK_ITERATIONS = 4096
@@ -71,6 +73,8 @@ def mathematical_checks(gpu):
     records = []
     with render_target(gpu.gl, CHECK_WIDTH, CHECK_HEIGHT):
         for region in REGIONS:
+            if region.landing:
+                continue
             for span in (region.start_span, region.end_span):
                 view = View(region.name, region.real, region.imaginary, span, 1)
                 gpu.draw(CHECK_WIDTH, CHECK_HEIGHT, view, settings, 0, diagnostic=True,
@@ -99,6 +103,67 @@ def mathematical_checks(gpu):
     return records
 
 
+def deep_centre(region):
+    # Solve z[landing] + z[landing-1] = 0 independently at high precision.
+    real, imaginary = Decimal(str(region.real)), Decimal(str(region.imaginary))
+    for _ in range(6):
+        x = y = dx = dy = Decimal(0)
+        for _ in range(region.landing):
+            previous = x, y, dx, dy
+            dx, dy = 2 * (x * dx - y * dy) + 1, 2 * (x * dy + y * dx)
+            x, y = x * x - y * y + real, 2 * x * y + imaginary
+        x0, y0, dx0, dy0 = previous
+        x, y, dx, dy = x + x0, y + y0, dx + dx0, dy + dy0
+        denominator = dx * dx + dy * dy
+        real -= (x * dx + y * dy) / denominator
+        imaginary -= (y * dx - x * dy) / denominator
+    return real, imaginary
+
+
+def decimal_escape(real, imaginary):
+    x = y = Decimal(0)
+    for count in range(1, CHECK_ITERATIONS + 1):
+        x, y = x * x - y * y + real, 2 * x * y + imaginary
+        if x * x + y * y > 4:
+            return count
+    return CHECK_ITERATIONS
+
+
+def deep_checks(gpu):
+    width, height = 8, 6
+    records = []
+    with localcontext() as context, render_target(gpu.gl, width, height):
+        context.prec = 155
+        for index, region in enumerate(REGIONS):
+            if not region.landing:
+                continue
+            real, imaginary = deep_centre(region)
+            for span in (region.start_span, region.end_span):
+                view = replace(sample(0, place=index), span=span)
+                gpu.draw(width, height, view, Settings(), 0, diagnostic=True, iterations=CHECK_ITERATIONS)
+                pixels = gpu.read_pixels(width, height)
+                counts, mismatches = [], []
+                for row in range(height):
+                    for column in range(width):
+                        offset = (row * width + column) * 4
+                        actual = pixels[offset] + (pixels[offset + 1] << 8)
+                        pixel = Decimal(str(span)) / width
+                        expected = decimal_escape(real + (Decimal(column) + Decimal('0.5') - width // 2) * pixel,
+                                                  imaginary + (Decimal(row) + Decimal('0.5') - height // 2) * pixel)
+                        counts.append(actual)
+                        if actual != expected:
+                            mismatches.append({'point': [column, row], 'cpu': expected, 'gpu': actual})
+                assert len(set(counts)) > 1, f'{region.name} lost subpixel detail'
+                # Chaotic boundary orbits can differ by a single iteration at FP64 precision.
+                # An interior/exterior disagreement is never within tolerance.
+                assert all(abs(point['cpu'] - point['gpu']) == 1
+                           and max(point['cpu'], point['gpu']) < CHECK_ITERATIONS
+                           for point in mismatches), f'{region.name} exceeded the deep escape-count tolerance'
+                records.append({'region': region.name, 'span': span, 'pixels': len(counts),
+                                'one_iteration_differences': mismatches})
+    return records
+
+
 def save_frame(gpu, width, height, name):
     pixels = gpu.read_pixels(width, height)
     assert all(pixels[index] == 255 for index in range(3, len(pixels), 4))
@@ -115,8 +180,8 @@ def benchmark(gpu):
     with render_target(gpu.gl, BENCHMARK_WIDTH, BENCHMARK_HEIGHT):
         for name, real, imaginary, span in [
                 ('whole-set', -0.55, 0, 3.6),
-                ('seahorse', REGIONS[0].real, REGIONS[0].imaginary, 0.06),
-                ('deep-seahorse', REGIONS[0].real, REGIONS[0].imaginary, 0.00002)]:
+                ('seahorse', REGIONS[9].real, REGIONS[9].imaginary, 0.06),
+                ('deep-seahorse', REGIONS[9].real, REGIONS[9].imaginary, 0.00002)]:
             view = View(name, real, imaginary, span, 1)
             timings = []
             # Warm up shader compilation/cache and measure completed work, not submissions.
@@ -180,14 +245,14 @@ def draw_reference_in_strips(gpu, view, settings):
 
 
 def progressive_checks(gpu):
-    view = View('Seahorse valley', REGIONS[0].real, REGIONS[0].imaginary, 0.00002, 1)
+    view = replace(sample(0, place=9), span=0.00002)
     progressive = ProgressiveRenderer()
     timings = []
     try:
         with render_target(gpu.gl, BENCHMARK_WIDTH, BENCHMARK_HEIGHT):
             draw_reference_in_strips(gpu, view, Settings())
             expected = gpu.read_pixels(BENCHMARK_WIDTH, BENCHMARK_HEIGHT)
-            for _ in range(256):
+            for _ in range(512):
                 start = time.perf_counter()
                 progressive.draw(BENCHMARK_WIDTH, BENCHMARK_HEIGHT, view, Settings(), 0)
                 gpu.gl.glFinish()
@@ -209,7 +274,7 @@ def progressive_checks(gpu):
 def main():
     options.output.mkdir(parents=True, exist_ok=True)
     results = {}
-    window = Gtk.Window(title='Mandelbot GPU verification')
+    window = Gtk.Window(title='Mandelbrot GPU verification')
     area = Gtk.GLArea()
     area.set_required_version(4, 0)
     area.set_use_es(False)
@@ -228,6 +293,7 @@ def main():
             gpu = GpuRenderer()
             results.update(renderer=gpu.name, opengl=gpu.version)
             results['mathematical_checks'] = mathematical_checks(gpu)
+            results['deep_zoom_checks'] = deep_checks(gpu)
             results['colour_themes'] = palette_checks(gpu)
             results['progressive_4k'] = progressive_checks(gpu)
             assert all(not record['mismatches'] for record in results['mathematical_checks']), 'GPU escape counts differ from the CPU reference'

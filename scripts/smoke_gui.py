@@ -31,6 +31,7 @@ from mandelbot.config import load_settings, PALETTES
 from mandelbot.quality import speed_to_position
 from mandelbot.integration import autostart_path
 from mandelbot.desktop import LOCK_PATH, LOCK_SERVICE
+from mandelbot.palettes import DEFAULT_PALETTE
 
 CHECK_TIMEOUT_SECONDS = 15
 TICK_MS = 50
@@ -131,7 +132,7 @@ def main():
         results['measured_minimum_journey_speed'] = measured_speed
         results['paused_controls_redraw_without_motion'] = True
         # Return to the default palette for the user-facing screenshot.
-        window.palette.set_active_id('Aurora')
+        window.palette.set_active_id(DEFAULT_PALETTE)
         window.quality.set_active_id('Ultra')
         screenshot_frame = window.canvas.frame_count
         yield lambda: window.canvas.frame_count > screenshot_frame and window.canvas.renderer.front.settings == window.canvas.settings
@@ -139,9 +140,28 @@ def main():
                                             window.canvas.get_allocated_height() * window.canvas.get_scale_factor())
         capture(window, options.output / 'settings-window.png')
 
-        app.show_fullscreen(window.read_settings())
+        place = 7
+        window.places.emit('row-activated', window.places.get_row_at_index(place))
+        window.progress.set_value(0.55)
+        assert window.canvas.paused and window.canvas.current_view().place == place
+        assert abs(window.canvas.current_view().position - 0.55) < 0.001
+        window.repeat.set_active(True)
+        window.cycle_colours.set_active(True)
+        assert window.canvas.settings.repeat and window.canvas.phase > 0
+        yield lambda: window.canvas.renderer.settled and window.canvas.renderer.front.view.place == place
+        window.copy_button.clicked()
+        assert 'Googol spiral' in Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).wait_for_text()
+        window.save_button.clicked()
+        assert load_settings().place == place and load_settings().repeat and load_settings().cycle_colours
+        results['studio_scrub_repeat_clipboard_and_save'] = True
+
+        start_position = window.canvas.current_view().position
+        window.fullscreen_button.clicked()
         yield lambda: app.session is not None and all(canvas.frame_count > 0 for canvas in app.session.canvases)
         fullscreen = app.session.windows[0]
+        assert all(canvas.current_view().place == place and canvas.current_view().position >= start_position
+                   for canvas in app.session.canvases)
+        results['fullscreen_started_at_preview_position'] = True
         yield lambda: bool(fullscreen.get_window().get_state() & Gdk.WindowState.FULLSCREEN)
         capture(fullscreen, options.output / 'fullscreen.png')
         results['fullscreen_physical_pixels'] = list(app.session.canvases[0].frame_size)
@@ -157,6 +177,7 @@ def main():
         event.window = fullscreen.get_window()
         fullscreen.emit('key-press-event', event)
         yield lambda: app.session is None and window.get_visible()
+        assert 'A key was pressed.' in window.status.get_text()
         results['fullscreen_escape_dismissal'] = True
 
         window.automatic.set_active(True)

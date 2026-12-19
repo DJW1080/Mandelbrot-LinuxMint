@@ -57,6 +57,19 @@ class SettingsTests(ApplicationTest):
                 config.load_settings(path)
             self.assertEqual(path.read_text(), '{"palette":')
 
+    def test_windows_tour_preferences_round_trip_and_legacy_preferences_carry_over(self):
+        config = self.module("config")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "settings.json"
+            path.write_text(json.dumps({"palette": "Rose", "quality": "Eco", "speed": 0.4}))
+            legacy = config.load_settings(path)
+            self.assertEqual((legacy.palette, legacy.quality, legacy.speed), ("Rose", "Eco", 0.4))
+            self.assertTrue(legacy.cycle_colours)
+            self.assertEqual(legacy.place, 9)
+            updated = config.Settings(place=7, repeat=True, cycle_colours=True)
+            config.save_settings(updated, path)
+            self.assertEqual(config.load_settings(path), updated)
+
     def test_unknown_settings_do_not_silently_disappear(self):
         config = self.module("config")
         with tempfile.TemporaryDirectory() as folder:
@@ -119,11 +132,28 @@ class TourTests(ApplicationTest):
             names.add(view.name)
             self.assertTrue(all(math.isfinite(value) for value in
                                 [view.real, view.imaginary, view.span, view.opacity]))
-            self.assertGreaterEqual(view.span, 0.000001)
-            self.assertLessEqual(view.span, 4)
+            self.assertGreaterEqual(view.span, 6e-102)
+            self.assertLessEqual(view.span, 6)
             self.assertGreaterEqual(view.opacity, 0)
             self.assertLessEqual(view.opacity, 1)
         self.assertGreaterEqual(len(names), 3)
+
+    def test_tour_visits_all_sixteen_places_and_repeats_the_saved_start(self):
+        tour = self.module("tour")
+        places = [tour.sample(index * 32).place for index in range(16)]
+        self.assertEqual(places, list(range(16)))
+        self.assertEqual(tour.sample(512).place, 0)
+        self.assertEqual(tour.sample(72, place=7, repeat=True).place, 7)
+        self.assertEqual(tour.sample(72, place=7).place, 9)
+
+    def test_googol_zoom_keeps_scaled_displacements_far_below_fp64_centre_spacing(self):
+        tour = self.module("tour")
+        view = tour.sample(16, place=7)
+        self.assertGreater(tour.OVERVIEW_SPAN / view.span, 1e100)
+        self.assertEqual(view.real + view.span, view.real)
+        reference = tour.reference_orbit(view.real, view.imaginary, view.span, view.landing)
+        self.assertGreater(reference.step, 100)
+        self.assertGreaterEqual(abs(reference.linear), 1e-9)
 
     def test_speed_changes_journey_time_not_geometry(self):
         tour = self.module("tour")

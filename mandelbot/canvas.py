@@ -1,5 +1,6 @@
 """Frame-clock-driven OpenGL canvas at physical display resolution."""
 
+import math
 import time
 
 import gi
@@ -8,23 +9,23 @@ from gi.repository import GLib, Gtk
 
 from .progressive import ProgressiveRenderer
 from .quality import physical_dimensions
-from .tour import sample, REGION_SECONDS
+from .tour import fit_view, sample, REGION_SECONDS
 
-PALETTE_CYCLE_SECONDS = 160.0
+PALETTE_CYCLE_SECONDS = 128.0
 FRAME_INTERVAL_SECONDS = 1.0 / 30.0
 FRAME_CLOCK_TOLERANCE_SECONDS = 0.002
-INITIAL_JOURNEY_SECONDS = 2.0
 STATUS_INTERVAL_SECONDS = 0.5
 
 
 class FractalCanvas(Gtk.GLArea):
-    def __init__(self, settings, on_error, on_frame=None):
+    def __init__(self, settings, on_error, on_frame=None, *, elapsed=0.0, place=None):
         super().__init__()
         self.settings = settings
         self.on_error = on_error
         self.on_frame = on_frame
         self.renderer = None
-        self.elapsed = INITIAL_JOURNEY_SECONDS
+        self.elapsed = elapsed
+        self.start_place = settings.place if place is None else place
         self.paused = False
         self.closed = False
         self.failed = False
@@ -51,7 +52,26 @@ class FractalCanvas(Gtk.GLArea):
         self.previous_tick = time.monotonic()
 
     def next_region(self):
-        self.elapsed = (int(self.elapsed / REGION_SECONDS) + 1) * REGION_SECONDS + INITIAL_JOURNEY_SECONDS
+        self.select_place(self.current_view().place + 1)
+
+    def select_place(self, index):
+        self.start_place = index
+        self.elapsed = 0.0
+        self.queue_render()
+
+    def seek(self, position):
+        start = int(self.elapsed // REGION_SECONDS) * REGION_SECONDS
+        # Keep the rightmost point on this place, even after floating-point rounding.
+        self.elapsed = min(start + max(0, position) * REGION_SECONDS, math.nextafter(start + REGION_SECONDS, start))
+        self.paused = True
+        self.queue_render()
+
+    def current_view(self):
+        return sample(self.elapsed, place=self.start_place, repeat=self.settings.repeat)
+
+    @property
+    def phase(self):
+        return (self.elapsed % PALETTE_CYCLE_SECONDS) / PALETTE_CYCLE_SECONDS if self.settings.cycle_colours else 0.0
         self.queue_render()
 
     def _realize(self, widget):
@@ -81,7 +101,7 @@ class FractalCanvas(Gtk.GLArea):
         return GLib.SOURCE_REMOVE
 
     def _state(self):
-        return (self.settings, self.elapsed, self.get_allocated_width(),
+        return (self.settings, self.start_place, self.elapsed, self.paused, self.get_allocated_width(),
                 self.get_allocated_height(), self.get_scale_factor())
 
     def _tick(self, widget, frame_clock):
@@ -105,8 +125,8 @@ class FractalCanvas(Gtk.GLArea):
         try:
             width, height = physical_dimensions(self.get_allocated_width(),
                 self.get_allocated_height(), self.get_scale_factor())
-            view = sample(self.elapsed, 1.0)
-            self.renderer.draw(width, height, view, self.settings, self.elapsed / PALETTE_CYCLE_SECONDS)
+            view = fit_view(self.current_view(), width, height)
+            self.renderer.draw(width, height, view, self.settings, self.phase, moving=not self.paused)
             if self.renderer.ready:
                 self.frame_count += 1
             self.frame_size = width, height

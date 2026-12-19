@@ -5,6 +5,7 @@ from types import MappingProxyType
 PALETTE_STOP_COUNT = 6
 RGB_CHANNEL_COUNT = 3
 MAX_CHANNEL_VALUE = 255
+DEFAULT_PALETTE = "Cobalt & gold"
 
 # Ordered dark-to-light arcs return through a complementary shadow colour.
 # Keep the original names and values stable for existing saved preferences.
@@ -33,6 +34,8 @@ PALETTE_COLOURS = MappingProxyType({
                   (223, 184, 130), (250, 239, 207), (119, 104, 113)),
     "Monochrome": ((9, 9, 9), (45, 45, 45), (109, 109, 109),
                    (192, 192, 192), (249, 249, 249), (93, 93, 93)),
+    DEFAULT_PALETTE: ((0, 0, 71), (28, 116, 197), (180, 239, 255),
+                      (255, 240, 183), (186, 100, 37), (43, 0, 15)),
 })
 
 PALETTES = tuple(PALETTE_COLOURS)

@@ -32,8 +32,12 @@ GL_TEXTURE_WRAP_S = 0x2802
 GL_TEXTURE_WRAP_T = 0x2803
 GL_CLAMP_TO_EDGE = 0x812F
 GL_TEXTURE0 = 0x84C0
+GL_TEXTURE1 = 0x84C1
 GL_SCISSOR_TEST = 0x0C11
 GL_COLOR_BUFFER_BIT = 0x4000
+GL_TIME_ELAPSED = 0x88BF
+GL_QUERY_RESULT = 0x8866
+GL_QUERY_RESULT_AVAILABLE = 0x8867
 
 
 class GL:
@@ -77,6 +81,12 @@ class GL:
             "glReadPixels": (None, [integer, integer, integer, integer, uint, uint, pointer]),
             "glFinish": (None, []),
             "glGetIntegerv": (None, [uint, ct.POINTER(integer)]),
+            "glGenQueries": (None, [integer, ct.POINTER(uint)]),
+            "glDeleteQueries": (None, [integer, ct.POINTER(uint)]),
+            "glBeginQuery": (None, [uint, uint]),
+            "glEndQuery": (None, [uint]),
+            "glGetQueryObjectiv": (None, [uint, uint, ct.POINTER(integer)]),
+            "glGetQueryObjectui64v": (None, [uint, uint, ct.POINTER(ct.c_uint64)]),
             "glGenFramebuffers": (None, [integer, ct.POINTER(uint)]),
             "glBindFramebuffer": (None, [uint, uint]),
             "glDeleteFramebuffers": (None, [integer, ct.POINTER(uint)]),

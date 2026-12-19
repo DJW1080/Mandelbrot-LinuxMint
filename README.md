@@ -9,10 +9,10 @@ an original icon. No Windows code or assets are included in the application.
 Download the amd64 `.deb` from
 [GitHub Releases](https://github.com/DJW1080/Mandelbrot-LinuxMint/releases).
 Open it with Mint's package installer, or pass the downloaded filename to `apt`
-from your download folder. For example, to install 0.1.2:
+from your download folder. For example, to install 0.2.0:
 
 ```sh
-sudo apt install ./mandelbrot_0.1.2_amd64.deb
+sudo apt install ./mandelbrot_0.2.0_amd64.deb
 ```
 
 Then open **Mandelbrot** from the application menu. Installation adds the launcher
@@ -28,21 +28,22 @@ with `sha256sum --check SHA256SUMS`.
 
 ## Use
 
-- Choose from 12 colour themes: Aurora, Ember, Ocean, Forest, Violet, Sunset,
-  Ice, Rose, Copper, Neon, Sandstone and Monochrome. Changes appear in the live
-  preview; use **Save preferences** to keep your choice. Existing saved themes
-  remain compatible. Quality and journey speed update the
-  live GPU preview. All qualities use native physical display resolution. Eco
-  reduces orbit work; Ultra uses four samples per pixel and increases iterations
-  as the camera zooms in (up to 4,096). Ultra is the default for new settings.
-- Journey speed ranges from **0.01× to 2.00×**. The logarithmic slider gives
-  useful control over slow speeds. Very slow is 50 times slower than the old
-  0.5× minimum; a full region takes about 67 minutes at 0.01×.
-- **Start fullscreen** displays the journey on each connected monitor.
-  Any key, a click, scrolling, or moving the pointer dismisses the fullscreen
-  display. A brief pointer grace period prevents the launch click from closing it.
-- **Pause preview** pauses the window's animation. **Next region** changes the
-  preview journey. Fullscreen starts its own journey.
+- **Places to explore** shows all 16 destinations, including six deep zooms.
+  Choose a thumbnail or use the arrows to set the starting place. Playback advances
+  through the tour independently of your saved selection.
+- Pause or drag the preview progress bar to settle at a particular view. **Repeat
+  this place** loops it. At 1.00×, a place takes 32 seconds and the complete tour
+  takes 8 minutes 32 seconds. Speeds range from **0.01× to 2.00×**.
+- **Studio controls** offers Cobalt & gold and the original 12 colour palettes.
+  **Cycle colours** animates the palette during the zoom. Existing preferences carry
+  over. **Defaults** restores the Studio and desktop defaults, and **Cancel**
+  closes the window without saving your edits.
+- **Save image** renders a PNG of the current view at the selected quality and
+  preview aspect ratio, at least 1,920 pixels wide. **Copy view details** copies
+  the place name, zoom, approximate centre, palette, and position.
+- **Start fullscreen** continues from the preview position on every connected
+  monitor. Press a key, click, scroll, or move the pointer to return. The pointer
+  grace period starts when all displays show their first frame.
 - **Save preferences** keeps your choices. To enable the idle watcher, turn on
   **Start when idle**, choose a delay, and save. It keeps running after you close
   the settings window. Disable the switch and save to stop automatic mode.
@@ -71,15 +72,18 @@ it does not render the application's preview or fullscreen image.
 The GPU uses double-precision coordinates and orbit arithmetic, four spatial
 samples per pixel in Ultra, smooth cyclic palette interpolation, linear-light
 sample averaging, a larger escape radius for stable colouring, and subtle
-stationary dithering. The renderer includes the monitor's HiDPI scale factor.
+stationary dithering. HiDPI is supported. The six deep places use fixed-point
+reference orbits to preserve per-pixel offsets below double-precision centre
+spacing. The Googol spiral starts at 10¹⁰⁰× magnification.
 
-To keep controls and slow movement responsive, the GPU refines small sections
-of a second native-resolution image. Only complete images become visible. The
-last complete image follows the camera smoothly between detail updates, using
-linear-light texture filtering. At faster speeds, some detail is temporarily
-magnified between updates. Pause lets the exact current view finish refining.
-Initial images and palette changes can take a short time to finish. The target
-presentation rate is 30 fps; detail-update speed depends on the view and GPU.
+The renderer times GPU strips and adjusts its work per frame. During rapid
+motion it can present a smaller, more recent image, and nearby views follow
+the camera with linear-light filtering. Automatic place changes dissolve between
+complete images. Pause to let the current view finish at native resolution and
+the selected quality. The presentation target is 30 fps.
+
+The tour data and deep-zoom approach are adapted from the MIT-licensed
+[Mandelbrot for Windows v0.2.0](https://github.com/DJW1080/Mandelbrot-Windows/releases/tag/v0.2.0).
 
 Research, verification methods and performance evidence are recorded in
 `docs/GPU-RESEARCH.md` and `docs/VERIFICATION.md`.
@@ -113,7 +117,7 @@ python3 scripts/verify_gpu.py
 python3 scripts/smoke_gui.py
 dbus-run-session --config-file scripts/private-bus.conf -- python3 scripts/smoke_private_bus.py
 make package
-python3 scripts/verify_package.py dist/mandelbrot_0.1.2_amd64.deb --gui
+python3 scripts/verify_package.py dist/mandelbrot_0.2.0_amd64.deb --gui
 ```
 
 The GPU check uses strips to render its 4K reference. Pass `--full-frame-benchmark`

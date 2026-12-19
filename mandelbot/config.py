@@ -8,19 +8,23 @@ from pathlib import Path
 import tempfile
 
 from .quality import QUALITY, MIN_SPEED, MAX_SPEED
-from .palettes import PALETTES
+from .palettes import DEFAULT_PALETTE, PALETTES
+from .tour import REGIONS
 
 MIN_IDLE_MINUTES, MAX_IDLE_MINUTES = 1, 60
 
 
 @dataclass(frozen=True)
 class Settings:
-    palette: str = "Aurora"
+    palette: str = DEFAULT_PALETTE
     quality: str = "Ultra"
     speed: float = 1.0
     idle_minutes: int = 2
     automatic: bool = False
     autostart: bool = False
+    place: int = 0
+    repeat: bool = False
+    cycle_colours: bool = False
 
     def __post_init__(self):
         if self.palette not in PALETTES or self.quality not in QUALITY:
@@ -36,6 +40,10 @@ class Settings:
             raise ValueError("Login startup must be true or false.")
         if self.autostart and not self.automatic:
             raise ValueError("Enable automatic activation before enabling login startup.")
+        if type(self.place) is not int or not 0 <= self.place < len(REGIONS):
+            raise ValueError("Choose a starting place from the tour.")
+        if type(self.repeat) is not bool or type(self.cycle_colours) is not bool:
+            raise ValueError("Repeat and colour cycling must be true or false.")
 
 
 def settings_path():
@@ -53,6 +61,11 @@ def load_settings(path=None):
         raise ValueError(f"Cannot read settings in {path}: {error}") from error
     if not isinstance(data, dict) or set(data) - {field.name for field in fields(Settings)}:
         raise ValueError(f"Unsupported settings in {path}; the file has been preserved.")
+    if "place" not in data:
+        # Older Linux versions cycled colours automatically and began in Seahorse Valley.
+        data.setdefault("palette", "Aurora")
+        data.setdefault("place", 9)
+        data.setdefault("cycle_colours", True)
     try:
         return Settings(**data)
     except (TypeError, ValueError) as error:

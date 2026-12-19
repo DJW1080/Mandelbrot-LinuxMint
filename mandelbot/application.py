@@ -19,16 +19,23 @@ from .watcher import IdleWatcher
 APPLICATION_ID = "org.mandelbot.Screensaver"
 GUARD_SECONDS = 1
 STYLE = b"""
-.mandelbot { background-color: #111c26; color: #e3edef; }
+.mandelbot { background-color: #13162b; color: #e9eefc; }
+.mandelbot headerbar { background-image: linear-gradient(to right, #252653, #343153); color: #f3efff; }
 .mandelbot-text { color: #e3edef; }
 .mandelbot checkbutton label { color: #e3edef; }
 .mandelbot scale value { color: #bcd1d7; }
-.mandelbot scale label { color: #a7bdc6; }
-.mandelbot .dim-label { color: #a7bdc6; }
-.mandelbot-title { font-size: 25px; font-weight: bold; }
-.mandelbot-section { font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #6edac7; }
-.mandelbot button { padding: 8px 13px; }
-.mandelbot frame { border: 1px solid #29444e; }
+.mandelbot scale label { color: #aab5d5; }
+.mandelbot .dim-label { color: #aab5d5; }
+.mandelbot-title { font-size: 23px; font-weight: bold; }
+.mandelbot-section { font-size: 12px; font-weight: bold; color: #7ee2cb; }
+.mandelbot button { padding: 6px 10px; }
+.mandelbot frame { border: 1px solid #3d436c; }
+.mandelbot .mandelbot-panel { background-color: #1d2140; }
+.mandelbot list { background-color: #191e37; }
+.mandelbot list row { padding: 1px 4px; }
+.mandelbot list row:selected { background-color: #374979; }
+.mandelbot list row:hover { background-color: #303c63; }
+.mandelbot notebook header, .mandelbot notebook stack { background-color: #1d2140; }
 .mandelbot-hint { background: rgba(5, 12, 18, 0.8); color: #e6f4f2; padding: 12px 20px; border-radius: 20px; }
 """
 
@@ -184,7 +191,7 @@ class MandelbotApplication(Gtk.Application):
             self.watcher = None
             self.release()
 
-    def show_fullscreen(self, settings, complete=None, *, watcher=None):
+    def show_fullscreen(self, settings, complete=None, *, watcher=None, elapsed=0.0, place=None, preview=False):
         if self.session is not None:
             if complete is not None:
                 complete(None)
@@ -215,7 +222,8 @@ class MandelbotApplication(Gtk.Application):
                         complete(RuntimeError("Fullscreen is unavailable while Cinnamon's screensaver is active."))
                     return
                 self.restore_settings_window = self.window is not None and self.window.get_visible()
-                self.session = FullscreenSession(self, settings, self._fullscreen_closed, self._fullscreen_error)
+                self.session = FullscreenSession(self, settings, self._fullscreen_closed, self._fullscreen_error,
+                                                 elapsed=elapsed, place=place, preview=preview)
                 if self.restore_settings_window:
                     self.window.hide()
                 self.guard_timer = GLib.timeout_add_seconds(GUARD_SECONDS, self._guard)
@@ -240,7 +248,7 @@ class MandelbotApplication(Gtk.Application):
         if self.session is not None:
             self.session.close()
 
-    def _fullscreen_closed(self):
+    def _fullscreen_closed(self, reason=None):
         self.session = None
         self.guard_pending = False
         if self.guard_timer:
@@ -250,6 +258,8 @@ class MandelbotApplication(Gtk.Application):
             self.watcher.dismiss()
         if self.restore_settings_window and self.window is not None and not self.shutting_down:
             self.window.show_all()
+            if reason:
+                self.window.status.set_text(reason)
         self.restore_settings_window = False
 
     def _desktop_changed(self, active):

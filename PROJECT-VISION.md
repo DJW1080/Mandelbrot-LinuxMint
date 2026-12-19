@@ -13,15 +13,17 @@ version numbering begins at 0.1.0 by the project owner's instruction.
 
 ## Product requirements
 
-- Native GTK settings with an animated preview, pause, next region, fullscreen
-  launch, quality controls and persistent preferences.
+- Native GTK Studio with a live preview, thumbnail guide, scrubbing, repeat,
+  PNG export, clipboard details, fullscreen launch and persistent preferences.
 - Hardware OpenGL 4.0 or newer, double-precision Mandelbrot orbit calculations,
-  physical display resolution including HiDPI scaling, and bounded zoom depth.
+  physical display resolution including HiDPI scaling, and six fixed-point
+  deep destinations within the 16-place tour.
 - Four quality levels, up to four samples per pixel, zoom-dependent iteration
   limits up to 4,096, smooth cyclic colours and linear-light averaging/filtering.
-- Twelve original themes supplied by one shared colour-definition module.
-- Logarithmic motion speed from 0.01× to 2.0×. Refine full-resolution images in
-  GPU strips and present complete frames with camera reprojection between updates.
+- The original twelve palettes and Cobalt & gold, with optional colour cycling.
+- Logarithmic motion speed from 0.01× to 2.0×. Adjust GPU strips using timing
+  queries, reproject complete frames between updates, and refine at full
+  resolution when paused.
 - Fullscreen input dismissal and per-monitor windows. Keep Cinnamon responsible
   for password locking and power management; never change those desktop settings.
 - Optional idle activation and login startup, disabled until selected. Yield to
@@ -36,7 +38,8 @@ user-facing capabilities. No original executable implementation was decompiled,
 ported or incorporated. The Linux code, shaders, icon and colour themes are
 original project material under the MIT licence. Windows MSI/ZIP/licence files
 remain local references and are excluded from Git, release assets and packaging.
-Matching every Windows feature or layout is not a completion requirement.
+The later MIT-licensed Mandelbrot-Windows port supplies the 16-place tour data
+and fixed-point deep-zoom approach used by the native GTK Studio.
 
 ## Structure
 
